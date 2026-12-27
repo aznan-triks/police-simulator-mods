@@ -121,10 +121,14 @@ local function resolve_current_target_npc()
     end
     if UEBridge.IsValidObject(pic) then
       local ok_a, actor = UEBridge.SafeInvoke(pic, "GetPreferredInteractableActor")
-      if ok_a and is_npc_actor(actor) then
-        last_interacted_npc = actor
-        last_interacted_npc_id = UEBridge.GetFullNameSafe(actor)
-        return actor, last_interacted_npc_id
+      if ok_a and UEBridge.IsValidObject(actor) then
+        if is_npc_actor(actor) then
+          last_interacted_npc = actor
+          last_interacted_npc_id = UEBridge.GetFullNameSafe(actor)
+          return actor, last_interacted_npc_id
+        end
+        -- Actively targeting a non-NPC (car, trunk, parking meter): never show a previous citizen's notepad.
+        return nil, nil
       end
     end
   end

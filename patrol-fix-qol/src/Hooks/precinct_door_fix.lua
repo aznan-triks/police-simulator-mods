@@ -92,6 +92,11 @@ local HOLDING_CELL_ACTIVATE_HOOKS = {
   "Function /Game/Core/Game/Abilities/Base/GA_InteractHoldingCell.GA_InteractHoldingCell_C:K2_ActivateAbility",
 }
 
+local HOLDING_CELL_FLOW_HOOKS = {
+  "/Script/Boston.HoldingCellsComponent:HandleGameFlowStateChanged",
+  "Function /Script/Boston.HoldingCellsComponent:HandleGameFlowStateChanged",
+}
+
 local HOLDING_CELL_SHIFT_RESET_HOOKS = {
   "/Game/Core/Application/BP_GameState.BP_GameState_C:HandleShiftStarted",
   "Function /Game/Core/Application/BP_GameState.BP_GameState_C:HandleShiftStarted",
@@ -584,7 +589,8 @@ local function on_door_exited(self_ctx)
 end
 
 -- CELL-01: Prevent decorative ambient NPCs (vanilla DA_HoldingCellBalancing.NpcSpawnChance = 55%)
--- from blocking precinct holding cells, and keep every non-player-occupied cell interactable.
+-- from blocking precinct holding cells by setting NpcSpawnChance = 0.0 and bStartsOutEmpty = true
+-- BEFORE HoldingCellsComponent:HandleGameFlowStateChanged populates cells.
 local function unlock_holding_cell_actor(cell, is_host)
   if not UEBridge.IsValidObject(cell) or not mod_cfg or not mod_cfg.PrecinctDoorFix.MakeAllHoldingCellsUsable then
     return false
@@ -592,12 +598,11 @@ local function unlock_holding_cell_actor(cell, is_host)
   local cell_id = UEBridge.GetFullNameSafe(cell)
   local ok_emp, is_empty = UEBridge.SafeInvoke(cell, "IsEmpty")
   local starts_empty = UEBridge.SafeGetProperty(cell, "bStartsOutEmpty")
-  local can_int = UEBridge.SafeGetProperty(cell, "bCanBeInteractWith")
   local dec = PatrolRules.evaluate_holding_cell_unlock(cell_state, cell_id, {
     is_host = is_host == true,
     is_empty = (ok_emp and type(is_empty) == "boolean") and is_empty or true,
     starts_out_empty = starts_empty == true,
-    can_interact = can_int == true,
+    can_interact = starts_empty == true,
   }, mod_cfg.PrecinctDoorFix)
   if not dec.should_unlock then
     return false
@@ -606,21 +611,22 @@ local function unlock_holding_cell_actor(cell, is_host)
   if UEBridge.SafeSetProperty(cell, "bStartsOutEmpty", true) then
     changed = true
   end
-  if dec.should_clear_ambient then
-    if UEBridge.SafeInvoke(cell, "ClearCell") then
-      changed = true
+  local cell_bal = UEBridge.SafeGetProperty(cell, "HoldingCellBalancing")
+  if UEBridge.IsValidObject(cell_bal) and not patched_cell_balancing[cell_bal] then
+    local ch_val, ok_ch = UEBridge.SafeGetProperty(cell_bal, "NpcSpawnChance")
+    if ok_ch and type(ch_val) == "number" and ch_val > 0.0 then
+      if UEBridge.SafeSetProperty(cell_bal, "NpcSpawnChance", 0.0) then
+        patched_cell_balancing[cell_bal] = true
+        changed = true
+      end
+    else
+      patched_cell_balancing[cell_bal] = true
     end
-  end
-  if UEBridge.SafeInvoke(cell, "SetCanBeInteractWith", true) then
-    changed = true
-  elseif UEBridge.SafeSetProperty(cell, "bCanBeInteractWith", true) then
-    changed = true
   end
   if changed then
     ModLog.Once("cell01_unlock:" .. tostring(cell_id), "INFO", string.format(
-      "PrecinctDoorFix (CELL-01) unlocked holding cell %s (clearAmbient=%s).",
-      tostring(cell_id),
-      tostring(dec.should_clear_ambient)
+      "PrecinctDoorFix (CELL-01) configured holding cell %s to stay empty & usable (bStartsOutEmpty=true).",
+      tostring(cell_id)
     ))
   end
   return changed
@@ -818,6 +824,18 @@ function PrecinctDoorFix.init(cfg)
   UEBridge.SafeRegisterHook("MP04.PrecinctBPStream", PRECINCT_BP_STREAM_HOOKS, on_precinct_streaming_started)
 
   if sec.MakeAllHoldingCellsUsable then
+    -- Pre-hook BEFORE HoldingCellsComponent populates ambient prisoners on game-flow change.
+    UEBridge.SafeRegisterHook("CELL01.HoldingCellsFlowPre", HOLDING_CELL_FLOW_HOOKS, function(self_ctx)
+      local comp = self_ctx and self_ctx:get() or nil
+      local precinct = nil
+      if UEBridge.IsValidObject(comp) then
+        local ok_o, own = UEBridge.SafeInvoke(comp, "GetOwner")
+        if ok_o and UEBridge.IsValidObject(own) then
+          precinct = own
+        end
+      end
+      unlock_precinct_holding_cells(precinct)
+    end)
     UEBridge.SafeRegisterHook("CELL01.ShiftReset", HOLDING_CELL_SHIFT_RESET_HOOKS, nil, function()
       cell_state = PatrolRules.create_holding_cell_state()
       UEBridge.SafeExecuteWithDelay(math.floor(2000), function()

@@ -1,4 +1,4 @@
-> **[Experimental - under testing]** — v0.4.8 for *Police Simulator: Patrol Officers* (`22.3.3-rc1`, UE 4.27).
+> **[Experimental - under testing]** — v0.4.9 for *Police Simulator: Patrol Officers* (`22.3.3-rc1`, UE 4.27).
 
 # PatrolFixAndQoL
 
@@ -39,7 +39,7 @@ Every module can be toggled on or off in `config.ini`.
 | **ActionCancel** | Press Escape to cleanly cancel an active action (ID check, DUI, search, interview, report) without opening Pause | Client | ON |
 | **VehicleLightsQoL** | Keeps spotlights and the Matrix Sign on when you exit the patrol car, and boosts night flashlight/spotlight visibility | Hybrid | ON |
 | **TrunkEquipmentFix** | Recovers Evidence Markers, Securing Poles, Cones, Flares, and Barriers if the trunk bug leaves them at `(0)` | Host | ON |
-| **StatusIndicator** | Shows `PatrolFixAndQoL v0.4.8` on the Main Menu and in the HUD corner so you know the mod loaded | Client | ON |
+| **StatusIndicator** | Shows `PatrolFixAndQoL v0.4.9` on the Main Menu and in the HUD corner so you know the mod loaded | Client | ON |
 
 ---
 
@@ -51,7 +51,7 @@ Every module can be toggled on or off in `config.ini`.
    `Boston\Binaries\Win64\ue4ss\Mods\PatrolFixAndQoL\`
 4. Open `Boston\Binaries\Win64\ue4ss\Mods\mods.txt` and add:
    `PatrolFixAndQoL : 1`
-5. Start the game. You should see `PatrolFixAndQoL v0.4.8` on the Main Menu version line.
+5. Start the game. You should see `PatrolFixAndQoL v0.4.9` on the Main Menu version line.
 
 ## Configuration
 

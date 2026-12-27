@@ -2,7 +2,7 @@
 -- Loads config.ini, enforces clean Logic/Hooks separation, and initializes enabled modules safely.
 
 local MOD_NAME = "PatrolFixAndQoL"
-local MOD_VERSION = "0.4.8"
+local MOD_VERSION = "0.4.9"
 
 local function has_config_at(dir)
   if type(dir) ~= "string" or dir == "" then

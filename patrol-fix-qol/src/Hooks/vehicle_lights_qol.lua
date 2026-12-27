@@ -30,23 +30,23 @@ local DRIVER_REMOVED_HOOKS = {
 }
 
 local SPOTLIGHTS_SET_HOOKS = {
-  "/Script/Boston.PlayerPatrolVehicle:Server_SetSpotLightsOn",
-  "Function /Script/Boston.PlayerPatrolVehicle:Server_SetSpotLightsOn",
+  "/Script/Boston.VehicleLightComponent:Server_SetSpotLightsOn",
+  "Function /Script/Boston.VehicleLightComponent:Server_SetSpotLightsOn",
 }
 
 local SPOTLIGHTS_ON_HOOKS = {
-  "/Script/Boston.PlayerPatrolVehicle:TurnSpotLightsOn",
-  "Function /Script/Boston.PlayerPatrolVehicle:TurnSpotLightsOn",
+  "/Script/Boston.VehicleLightComponent:TurnSpotLightsOn",
+  "Function /Script/Boston.VehicleLightComponent:TurnSpotLightsOn",
 }
 
 local SPOTLIGHTS_OFF_HOOKS = {
-  "/Script/Boston.PlayerPatrolVehicle:TurnSpotLightsOff",
-  "Function /Script/Boston.PlayerPatrolVehicle:TurnSpotLightsOff",
+  "/Script/Boston.VehicleLightComponent:TurnSpotLightsOff",
+  "Function /Script/Boston.VehicleLightComponent:TurnSpotLightsOff",
 }
 
 local MATRIX_CHANGE_HOOKS = {
-  "/Script/Boston.PlayerPatrolVehicle:Server_ChangeMatrixSignToStateInternal",
-  "Function /Script/Boston.PlayerPatrolVehicle:Server_ChangeMatrixSignToStateInternal",
+  "/Script/Boston.PatrolVehicleMatrixSignComponent:Server_ChangeMatrixSignToStateInternal",
+  "Function /Script/Boston.PatrolVehicleMatrixSignComponent:Server_ChangeMatrixSignToStateInternal",
 }
 
 local FLASHLIGHT_STATE_HOOKS = {
@@ -164,18 +164,41 @@ local function apply_flashlight_boost(ch)
   end
 end
 
-local function read_vehicle_matrix_state(veh)
+local function resolve_light_component(veh)
   if not UEBridge.IsValidObject(veh) then
     return nil
+  end
+  local ok_l, lc = UEBridge.SafeInvoke(veh, "GetVehicleLightComponent")
+  if ok_l and UEBridge.IsValidObject(lc) then
+    return lc
+  end
+  return nil
+end
+
+local function resolve_owner_vehicle(comp)
+  if not UEBridge.IsValidObject(comp) then
+    return nil
+  end
+  local ok_o, own = UEBridge.SafeInvoke(comp, "GetOwner")
+  if ok_o and UEBridge.IsValidObject(own) then
+    return own
+  end
+  return nil
+end
+
+local function read_vehicle_matrix_state(veh)
+  if not UEBridge.IsValidObject(veh) then
+    return nil, nil
   end
   local matrix_comp = UEBridge.SafeGetProperty(veh, "MatrixSign")
   if UEBridge.IsValidObject(matrix_comp) then
     local st, ok_st = UEBridge.SafeGetProperty(matrix_comp, "CurrentState")
     if ok_st and st ~= nil then
-      return st
+      return st, matrix_comp
     end
+    return nil, matrix_comp
   end
-  return nil
+  return nil, nil
 end
 
 local function snapshot_vehicle_lights(veh)
@@ -183,8 +206,14 @@ local function snapshot_vehicle_lights(veh)
     return nil
   end
   local veh_id = UEBridge.GetFullNameSafe(veh)
-  local ok_sp, sp_on = UEBridge.SafeInvoke(veh, "AreSpotLightsOn")
-  local spotlights_flag = (ok_sp and type(sp_on) == "boolean") and sp_on or nil
+  local lc = resolve_light_component(veh)
+  local spotlights_flag = nil
+  if UEBridge.IsValidObject(lc) then
+    local ok_sp, sp_on = UEBridge.SafeInvoke(lc, "AreSpotLightsOn")
+    if ok_sp and type(sp_on) == "boolean" then
+      spotlights_flag = sp_on
+    end
+  end
   local matrix_st = read_vehicle_matrix_state(veh)
   if spotlights_flag ~= nil or matrix_st ~= nil then
     PatrolRules.record_vehicle_lights_state(state, veh_id, spotlights_flag, matrix_st)
@@ -197,27 +226,30 @@ local function restore_preserved_lights(veh, veh_id, decision)
     return
   end
   if decision.restore_spotlights then
-    local ok_cur, cur_on = UEBridge.SafeInvoke(veh, "AreSpotLightsOn")
-    if not (ok_cur and cur_on == true) then
-      local ok_set = UEBridge.SafeInvoke(veh, "Server_SetSpotLightsOn", true)
-      if not ok_set then
-        ok_set = UEBridge.SafeInvoke(veh, "SetSpotLightsOn", true)
-      end
-      if not ok_set then
-        ok_set = UEBridge.SafeInvoke(veh, "TurnSpotLightsOn")
-      end
-      if ok_set then
-        state.restored_spotlights_count = (state.restored_spotlights_count or 0) + 1
-        ModLog.Info("VehicleLightsQoL kept patrol car spotlights ON after driver exit (" .. tostring(veh_id) .. ").")
+    local lc = resolve_light_component(veh)
+    if UEBridge.IsValidObject(lc) then
+      local ok_cur, cur_on = UEBridge.SafeInvoke(lc, "AreSpotLightsOn")
+      if not (ok_cur and cur_on == true) then
+        local ok_set = UEBridge.SafeInvoke(lc, "Server_SetSpotLightsOn", true)
+        if not ok_set then
+          ok_set = UEBridge.SafeInvoke(lc, "SetSpotLightsOn", true)
+        end
+        if not ok_set then
+          ok_set = UEBridge.SafeInvoke(lc, "TurnSpotLightsOn")
+        end
+        if ok_set then
+          state.restored_spotlights_count = (state.restored_spotlights_count or 0) + 1
+          ModLog.Info("VehicleLightsQoL kept patrol car spotlights ON after driver exit (" .. tostring(veh_id) .. ").")
+        end
       end
     end
     apply_patrol_spotlight_boost(veh)
   end
 
   if decision.restore_matrix and decision.matrix_state ~= nil then
-    local cur_m = read_vehicle_matrix_state(veh)
-    if cur_m ~= decision.matrix_state then
-      local ok_m = UEBridge.SafeInvoke(veh, "Server_ChangeMatrixSignToStateInternal", decision.matrix_state)
+    local cur_m, matrix_comp = read_vehicle_matrix_state(veh)
+    if UEBridge.IsValidObject(matrix_comp) and cur_m ~= decision.matrix_state then
+      local ok_m = UEBridge.SafeInvoke(matrix_comp, "Server_ChangeMatrixSignToStateInternal", decision.matrix_state)
       if ok_m then
         state.restored_matrix_count = (state.restored_matrix_count or 0) + 1
         ModLog.Info("VehicleLightsQoL kept patrol car Matrix Sign active after driver exit (" .. tostring(veh_id) .. ").")
@@ -278,7 +310,8 @@ local function on_spotlights_set(self_ctx, b_on_param)
   if not mod_cfg or not mod_cfg.VehicleLightsQoL.Enabled then
     return
   end
-  local veh = self_ctx and self_ctx:get() or nil
+  local comp = self_ctx and self_ctx:get() or nil
+  local veh = resolve_owner_vehicle(comp)
   if not UEBridge.IsValidObject(veh) then
     return
   end
@@ -292,6 +325,13 @@ local function on_spotlights_set(self_ctx, b_on_param)
     end
   end
   if flag ~= nil then
+    if flag == false then
+      -- Only record manual OFF while a driver is seated; ignore driverless auto-shutdown.
+      local ok_drv, drv = UEBridge.SafeInvoke(veh, "GetDriver")
+      if not (ok_drv and UEBridge.IsValidObject(drv)) then
+        return
+      end
+    end
     PatrolRules.record_vehicle_lights_state(state, UEBridge.GetFullNameSafe(veh), flag, nil)
     if flag == true then
       apply_patrol_spotlight_boost(veh)
@@ -303,7 +343,8 @@ local function on_matrix_changed(self_ctx, state_param)
   if not mod_cfg or not mod_cfg.VehicleLightsQoL.Enabled then
     return
   end
-  local veh = self_ctx and self_ctx:get() or nil
+  local comp = self_ctx and self_ctx:get() or nil
+  local veh = resolve_owner_vehicle(comp)
   if not UEBridge.IsValidObject(veh) then
     return
   end
@@ -317,6 +358,13 @@ local function on_matrix_changed(self_ctx, state_param)
     end
   end
   if new_st ~= nil then
+    local is_blank = (new_st == 0)
+    if is_blank then
+      local ok_drv, drv = UEBridge.SafeInvoke(veh, "GetDriver")
+      if not (ok_drv and UEBridge.IsValidObject(drv)) then
+        return
+      end
+    end
     PatrolRules.record_vehicle_lights_state(state, UEBridge.GetFullNameSafe(veh), nil, new_st)
   end
 end
@@ -354,14 +402,16 @@ function VehicleLightsQoL.init(cfg)
   UEBridge.SafeRegisterHook("VEH01.DriverRemoved", DRIVER_REMOVED_HOOKS, on_driver_removed_pre, on_driver_removed_post)
   UEBridge.SafeRegisterHook("VEH01.SpotLightsSet", SPOTLIGHTS_SET_HOOKS, on_spotlights_set)
   UEBridge.SafeRegisterHook("VEH01.SpotLightsOn", SPOTLIGHTS_ON_HOOKS, function(self_ctx)
-    local veh = self_ctx and self_ctx:get() or nil
+    local comp = self_ctx and self_ctx:get() or nil
+    local veh = resolve_owner_vehicle(comp)
     if UEBridge.IsValidObject(veh) then
       PatrolRules.record_vehicle_lights_state(state, UEBridge.GetFullNameSafe(veh), true, nil)
       apply_patrol_spotlight_boost(veh)
     end
   end)
   UEBridge.SafeRegisterHook("VEH01.SpotLightsOff", SPOTLIGHTS_OFF_HOOKS, function(self_ctx)
-    local veh = self_ctx and self_ctx:get() or nil
+    local comp = self_ctx and self_ctx:get() or nil
+    local veh = resolve_owner_vehicle(comp)
     if UEBridge.IsValidObject(veh) then
       local ok_drv, drv = UEBridge.SafeInvoke(veh, "GetDriver")
       -- Only treat manual OFF while seated as intentional turn-off; ignore driverless auto-shutdown.

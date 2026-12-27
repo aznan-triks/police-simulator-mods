@@ -79,7 +79,6 @@ ConfigParser.SCHEMA = {
     SuppressOutOfZoneWarningDuringGrace = { type = "bool", default = true },
     ExtendServerJurisdictionBuffer = { type = "bool", default = true },
     KeepTrafficStopsInPatrolZone = { type = "bool", default = true },
-    EnforceJurisdictionForFleeingVehicles = { type = "bool", default = true },
   },
   Unstuck = {
     Enabled = { type = "bool", default = true },

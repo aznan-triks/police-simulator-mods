@@ -1,11 +1,11 @@
 -- AI-01 / AI-01b / TRF-04: Patrol Zone Grace, Server Jurisdiction Buffer & Pull-Over Stay-In-Zone Guard.
 -- 1. Expands BufferRadiusCm and softens out-of-zone cues on GC_PlayerInBufferRadius_C
 --    during active pursuits or active callouts.
--- 2. Extends server-side PlayerJurisdictionBalancingData (CityBufferZoneRadiusInMeters /
---    HighwayBufferZoneRadiusInMeters) and PlayerJurisdictionGameService / PlayerJurisdictionComponent
---    (BufferZoneRange / DecisionBufferZoneRange) so pursuits near borders don't fail shifts abruptly.
--- 3. Enforces bFilterPointsInJurisdiction + bCheckJurisdictionArea and clamps PullOverInstigatorComponent
---    AdditionalSpotsToLookAheadInTrafficStop so pulled-over & fleeing vehicles stay inside the assigned patrol zone.
+-- 2. Extends server-side DA_PlayerJurisdictionBalancingData (CityBufferZoneRadiusInMeters /
+--    HighwayBufferZoneRadiusInMeters) so pursuits near borders don't fail shifts abruptly.
+-- 3. Tightens PsTrafficDirectorConfig.AdditionalSpotsToLookAheadInTrafficStop (verified in
+--    DA_TrafficDirectorConfig.uasset) so pulled-over vehicles stop at the first free spot inside
+--    the assigned patrol zone instead of driving past spots into another district.
 -- Note: exact verified property spelling in GC_PlayerInBufferRadius.uasset is "IsLeavingAsssignedArea" (triple 's').
 -- Layer: src/Hooks/.
 
@@ -156,7 +156,7 @@ local function detect_active_pursuit_or_encounter()
   return has_pursuit, has_callout
 end
 
-local function apply_server_jurisdiction_and_pullover_guards(pullover_comp_hint)
+local function apply_server_jurisdiction_and_pullover_guards()
   if not mod_cfg or not mod_cfg.PatrolZone.Enabled then
     return
   end
@@ -196,56 +196,26 @@ local function apply_server_jurisdiction_and_pullover_guards(pullover_comp_hint)
         end
       end
     end
-
-    for _, cls in ipairs({ "PlayerJurisdictionGameService", "PlayerJurisdictionComponent" }) do
-      local svc = UEBridge.FindFirstCached(cls)
-      if UEBridge.IsValidObject(svc) and not patched_jurisdiction[svc] then
-        local changed_svc = false
-        local extra_cm = (sec.ExtraBufferRadiusMeters or 0.0) * 100.0
-        for _, prop in ipairs({ "BufferZoneRange", "DecisionBufferZoneRange" }) do
-          local cur_val, ok_v = UEBridge.SafeGetProperty(svc, prop)
-          if ok_v and type(cur_val) == "number" and cur_val > 0 and extra_cm > 0 then
-            local delta = (cur_val < 500) and sec.ExtraBufferRadiusMeters or extra_cm
-            if UEBridge.SafeSetProperty(svc, prop, cur_val + delta) then
-              changed_svc = true
-            end
-          end
-        end
-        if sec.KeepTrafficStopsInPatrolZone == true then
-          if UEBridge.SafeSetProperty(svc, "bFilterPointsInJurisdiction", true) then
-            changed_svc = true
-          end
-        end
-        if sec.EnforceJurisdictionForFleeingVehicles == true then
-          if UEBridge.SafeSetProperty(svc, "bCheckJurisdictionArea", true) then
-            changed_svc = true
-          end
-        end
-        if changed_svc then
-          patched_jurisdiction[svc] = true
-          ModLog.Once("pz_srv_" .. cls, "INFO", "PatrolZone enforced server jurisdiction filter & extended range on " .. cls .. ".")
-        end
-      end
-    end
   end
 
-  -- 2. Keep pulled-over traffic stop vehicles inside the assigned patrol zone (TRF-04 / AI-01b).
+  -- 2. Keep pulled-over traffic stop vehicles inside the assigned patrol zone (TRF-04 / AI-01b)
+  --    via verified DA_TrafficDirectorConfig (PsTrafficDirectorConfig).
   if sec.KeepTrafficStopsInPatrolZone == true then
-    local po = UEBridge.IsValidObject(pullover_comp_hint) and pullover_comp_hint or UEBridge.FindFirstCached("PullOverInstigatorComponent")
-    if UEBridge.IsValidObject(po) and not patched_pullover[po] then
-      local cur_spots, ok_s = UEBridge.SafeGetProperty(po, "AdditionalSpotsToLookAheadInTrafficStop")
+    local td_cfg = UEBridge.FindFirstCached("PsTrafficDirectorConfig")
+    if UEBridge.IsValidObject(td_cfg) and not patched_pullover[td_cfg] then
+      local cur_spots, ok_s = UEBridge.SafeGetProperty(td_cfg, "AdditionalSpotsToLookAheadInTrafficStop")
       local clamp = PatrolRules.compute_pullover_lookahead(ok_s and cur_spots or nil, sec)
       if clamp.should_clamp then
-        if UEBridge.SafeSetProperty(po, "AdditionalSpotsToLookAheadInTrafficStop", clamp.target_spots) then
-          patched_pullover[po] = true
+        if UEBridge.SafeSetProperty(td_cfg, "AdditionalSpotsToLookAheadInTrafficStop", clamp.target_spots) then
+          patched_pullover[td_cfg] = true
           ModLog.Once("pz_pullover_clamp", "INFO", string.format(
-            "PatrolZone tightened PullOverInstigatorComponent.AdditionalSpotsToLookAheadInTrafficStop (%s -> %d) to prevent out-of-zone pull-overs.",
+            "PatrolZone tightened PsTrafficDirectorConfig.AdditionalSpotsToLookAheadInTrafficStop (%s -> %d) to prevent out-of-zone pull-overs.",
             tostring(cur_spots),
             clamp.target_spots
           ))
         end
       else
-        patched_pullover[po] = true
+        patched_pullover[td_cfg] = true
       end
     end
   end
@@ -295,7 +265,7 @@ local function handle_buffer_cue(self_ctx)
   local allowed = UEBridge.CanRunModule("HostAuthoritative", mod_cfg)
   if allowed then
     apply_buffer_extension(cue_obj)
-    apply_server_jurisdiction_and_pullover_guards(nil)
+    apply_server_jurisdiction_and_pullover_guards()
   end
 
   -- Exact asset property name includes triple 's': IsLeavingAsssignedArea.
@@ -354,17 +324,16 @@ function PatrolZone.init(cfg)
   UEBridge.SafeRegisterHook("AI01.BufferPostProcess", BUFFER_POSTPROCESS_HOOKS, handle_buffer_cue)
   UEBridge.SafeRegisterHook("AI01b.ShiftStartedJurisdiction", SHIFT_STARTED_HOOKS, nil, function()
     UEBridge.SafeExecuteWithDelay(1200, function()
-      apply_server_jurisdiction_and_pullover_guards(nil)
+      apply_server_jurisdiction_and_pullover_guards()
     end)
   end)
   UEBridge.SafeRegisterHook("AI01b.ClientRestartJurisdiction", CLIENT_RESTART_HOOKS, nil, function()
     UEBridge.SafeExecuteWithDelay(1500, function()
-      apply_server_jurisdiction_and_pullover_guards(nil)
+      apply_server_jurisdiction_and_pullover_guards()
     end)
   end)
-  UEBridge.SafeRegisterHook("AI01b.TryPullOverStayInZone", TRY_PULL_OVER_HOOKS, function(self_ctx)
-    local po = self_ctx and self_ctx:get() or nil
-    apply_server_jurisdiction_and_pullover_guards(po)
+  UEBridge.SafeRegisterHook("AI01b.TryPullOverStayInZone", TRY_PULL_OVER_HOOKS, function()
+    apply_server_jurisdiction_and_pullover_guards()
   end)
 end
 

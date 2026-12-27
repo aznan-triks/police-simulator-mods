@@ -4,7 +4,7 @@ Open-source UE4SS Lua mods for *Police Simulator: Patrol Officers* (`Boston`, Un
 
 ## Mods
 
-- **[`patrol-fix-qol/`](patrol-fix-qol/README.md)** — **PatrolFixAndQoL** (`v0.4.8`): all-in-one bugfix and quality-of-life mod (Solo & Coop, zero custom hotkeys, modular `config.ini`).
+- **[`patrol-fix-qol/`](patrol-fix-qol/README.md)** — **PatrolFixAndQoL** (`v0.4.9`): all-in-one bugfix and quality-of-life mod (Solo & Coop, zero custom hotkeys, modular `config.ini`).
 
 ## Requirements
 

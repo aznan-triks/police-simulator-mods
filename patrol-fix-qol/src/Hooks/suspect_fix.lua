@@ -62,14 +62,19 @@ local HANDCUFF_BASE_HOOKS = {
   "Function /Game/Core/Game/Abilities/Actions/Handcuffing/GA_Handcuff.GA_Handcuff_C:K2_ActivateAbility",
 }
 
-local WANTED_SPAWNED_HOOKS = {
-  "/Script/Boston.WantedNpcStateComponent:HandleWantedNpcSpawned",
-  "Function /Script/Boston.WantedNpcStateComponent:HandleWantedNpcSpawned",
+local WANTED_REP_HOOKS = {
+  "/Script/Boston.WantedNpcStateComponent:OnRep_WantedNpc",
+  "Function /Script/Boston.WantedNpcStateComponent:OnRep_WantedNpc",
 }
 
-local WANTED_UPDATED_HOOKS = {
-  "/Script/Boston.WantedNpcStateComponent:HandleWantedNpcUpdated",
-  "Function /Script/Boston.WantedNpcStateComponent:HandleWantedNpcUpdated",
+local DEMAND_ID_WARRANT_HOOKS = {
+  "/Game/Core/Game/Abilities/Actions/GA_Demand_ID.GA_Demand_ID_C:K2_ActivateAbility",
+  "Function /Game/Core/Game/Abilities/Actions/GA_Demand_ID.GA_Demand_ID_C:K2_ActivateAbility",
+}
+
+local HISTORY_NPC_WARRANT_HOOKS = {
+  "/Script/Boston.EncounterEntityHistoryComponent:AddNpcToHistory",
+  "Function /Script/Boston.EncounterEntityHistoryComponent:AddNpcToHistory",
 }
 
 local SHIFT_STARTED_HOOKS = {
@@ -597,8 +602,8 @@ function SuspectFix.init(cfg)
   UEBridge.SafeRegisterHook("AI07b.HandcuffBase", HANDCUFF_BASE_HOOKS, on_handcuff_track)
   UEBridge.SafeRegisterHook("AI07b.HandcuffCarnap", HANDCUFF_CARNAP_HOOKS, on_handcuff_track)
 
-  -- WNT-01: Deduplicate identical open-warrant personas within the same shift.
-  UEBridge.SafeRegisterHook("WNT01.WantedSpawned", WANTED_SPAWNED_HOOKS, nil, function(self_ctx)
+  -- WNT-01: Deduplicate identical open-warrant personas within the same shift using verified hooks.
+  UEBridge.SafeRegisterHook("WNT01.WantedRep", WANTED_REP_HOOKS, nil, function(self_ctx)
     local comp = self_ctx and self_ctx:get() or nil
     if UEBridge.IsValidObject(comp) then
       local ok_w, w_npc = UEBridge.SafeInvoke(comp, "GetWantedNpc")
@@ -607,12 +612,23 @@ function SuspectFix.init(cfg)
       end
     end
   end)
-  UEBridge.SafeRegisterHook("WNT01.WantedUpdated", WANTED_UPDATED_HOOKS, nil, function(self_ctx)
-    local comp = self_ctx and self_ctx:get() or nil
-    if UEBridge.IsValidObject(comp) then
-      local ok_w, w_npc = UEBridge.SafeInvoke(comp, "GetWantedNpc")
-      if ok_w and UEBridge.IsValidObject(w_npc) then
-        inspect_wanted_persona_duplicate(w_npc)
+  UEBridge.SafeRegisterHook("WNT01.DemandIdCheck", DEMAND_ID_WARRANT_HOOKS, nil, function(self_ctx)
+    local ab = self_ctx and self_ctx:get() or nil
+    if UEBridge.IsValidObject(ab) then
+      local ok_n, npc = UEBridge.SafeInvoke(ab, "GetInteractibleNpc")
+      if not (ok_n and UEBridge.IsValidObject(npc)) then
+        npc = UEBridge.SafeGetProperty(ab, "InteractibleActor")
+      end
+      if UEBridge.IsValidObject(npc) then
+        inspect_wanted_persona_duplicate(npc)
+      end
+    end
+  end)
+  UEBridge.SafeRegisterHook("WNT01.HistoryAddNpc", HISTORY_NPC_WARRANT_HOOKS, nil, function(_, param1)
+    if param1 ~= nil then
+      local ok_n, npc = pcall(function() return param1:get() end)
+      if ok_n and UEBridge.IsValidObject(npc) then
+        inspect_wanted_persona_duplicate(npc)
       end
     end
   end)

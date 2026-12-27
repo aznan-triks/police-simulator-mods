@@ -515,6 +515,32 @@ local function read_driver_warrant(driver)
   return false, pcomp
 end
 
+local function is_vehicle_in_wanted_registry(veh)
+  if not UEBridge.IsValidObject(veh) then
+    return false
+  end
+  local gs = UEBridge.GetGameState()
+  if not UEBridge.IsValidObject(gs) then
+    return false
+  end
+  local reg = UEBridge.SafeGetProperty(gs, "WantedVehicleRegistryComponent")
+  if not UEBridge.IsValidObject(reg) then
+    local ok_r, r = UEBridge.SafeInvoke(gs, "GetWantedVehicleRegistryComponent")
+    if ok_r and UEBridge.IsValidObject(r) then
+      reg = r
+    end
+  end
+  if not UEBridge.IsValidObject(reg) then
+    return false
+  end
+  local out_data = {}
+  local ok_f, found = UEBridge.SafeInvoke(reg, "FindWantedEntry", veh, out_data)
+  if ok_f and found == true then
+    return true
+  end
+  return false
+end
+
 local function snapshot_vehicle_wanted_status(veh, force_registry_flag)
   if not mod_cfg or not mod_cfg.AccidentFixes.Enabled or not mod_cfg.AccidentFixes.PreserveWantedStatusAcrossAccidents then
     return
@@ -524,8 +550,7 @@ local function snapshot_vehicle_wanted_status(veh, force_registry_flag)
   end
   local veh_id = UEBridge.GetFullNameSafe(veh)
   local stolen, ok_st = UEBridge.SafeGetProperty(veh, "bIsReportedStolen")
-  local reg_idx, ok_idx = UEBridge.SafeGetProperty(veh, "WantedVehicleRegistryIndex")
-  local in_registry = (force_registry_flag == true) or (ok_idx and type(reg_idx) == "number" and reg_idx >= 0)
+  local in_registry = (force_registry_flag == true) or is_vehicle_in_wanted_registry(veh)
   local driver = read_vehicle_driver(veh)
   local has_warrant = read_driver_warrant(driver)
   PatrolRules.record_vehicle_wanted_snapshot(wanted_state, veh_id, {

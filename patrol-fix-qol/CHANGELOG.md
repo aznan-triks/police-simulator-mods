@@ -1,6 +1,22 @@
 <!-- changelog: en -->
 # Changelog — PatrolFixAndQoL
 
+## [0.4.9] - 2026-12-27 — Deep binary & real Lua VM audit: 7 silent hook/owner fixes (0 missing symbols)
+
+### Fixed
+
+**Plain** :
+- Fixed patrol spotlights and Matrix Sign preservation so they hook and update the real light and Matrix components instead of failing silently.
+- Fixed holding cell unlocking to run before the precinct spawns decorative prisoners, and fixed pulled-over cars using the real traffic config.
+- Stopped the citizen notepad from showing a previous person's notes when opening the wheel on a car, trunk, or parking meter.
+- Fixed level-streaming checks, duplicate open-warrant detection, and wanted-vehicle lookup during accidents with 100% binary-verified owners.
+
+**Technical** :
+- Retargeted `vehicle_lights_qol.lua` to `VehicleLightComponent` (`GetVehicleLightComponent`) and `PatrolVehicleMatrixSignComponent`.
+- Retargeted `patrol_zone.lua` pull-over look-ahead to `PsTrafficDirectorConfig` and `precinct_door_fix.lua` to `HoldingCellsComponent:HandleGameFlowStateChanged`.
+- Fixed `loading_guard.lua` (`IsWorldBusyWithLevelStreaming`), `suspect_fix.lua` (`OnRep_WantedNpc`+`GA_Demand_ID_C`), and `accident_fixes.lua` (`FindWantedEntry`).
+- Fixed `npc_notebook.lua` non-NPC radial target guard and enabled real Lua VM tests (`lupa`) inside `test_patrol_fix_qol.py`.
+
 ## [0.4.8] - 2026-12-27 — Shift End Report reveal fix, all holding cells usable & wanted status preserved in accidents
 
 ### Fixed

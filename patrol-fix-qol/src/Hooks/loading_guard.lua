@@ -61,17 +61,16 @@ local CLIENT_RESTART_HOOKS = {
 }
 
 local function is_world_busy_streaming()
-  local pc = UEBridge.GetLocalPlayerController()
-  if not UEBridge.IsValidObject(pc) then
-    return false
-  end
-  local ok_w, world = UEBridge.SafeInvoke(pc, "GetWorld")
-  if not ok_w or not UEBridge.IsValidObject(world) then
-    return false
-  end
-  local num_loading, ok_num = UEBridge.SafeGetProperty(world, "NumStreamingLevelsBeingLoaded")
-  if ok_num and type(num_loading) == "number" and num_loading > 0 then
-    return true
+  local lss = UEBridge.FindFirstCached("LoadingScreenSubsystem")
+  if UEBridge.IsValidObject(lss) then
+    local ok_b, busy = UEBridge.SafeInvoke(lss, "IsWorldBusyWithLevelStreaming")
+    if ok_b and busy == true then
+      return true
+    end
+    local ok_n, pending = UEBridge.SafeInvoke(lss, "GetNumPendingStreamingLevels")
+    if ok_n and type(pending) == "number" and pending > 0 then
+      return true
+    end
   end
   return false
 end
