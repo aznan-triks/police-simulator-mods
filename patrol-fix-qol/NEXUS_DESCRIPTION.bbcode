@@ -1,0 +1,43 @@
+[size=5][b]PatrolFixAndQoL[/b][/size]
+All-in-one bugfix & QoL mod for [i]Police Simulator: Patrol Officers[/i] (PC / UE4SS, tested on build 22.3.3-rc1).
+
+[b]No extra hotkeys.[/b] Everything works automatically or through the game's normal controls (Skip, Escape, normal car search, Pause -> Unstuck). Every module can be turned on or off in [code]config.ini[/code].
+
+[line]
+
+[size=4][b]Main Bug Fixes[/b][/size]
+[list]
+[*][b]Coop & Shifts:[/b] Fixes empty Shift End Reports (0 SP / 0 CP / 0 XP), stuck shift endings at the desk, continuing a save dropping you back at the previous shift end, infinite loading screens, stuck Coop precinct doors (safe: only opens once the interior finishes loading), Background Check / ALPR / fire / ragdoll desyncs, and shares Coop points at any distance.
+[*][b]Patrol Zone & Traffic:[/b] Extends real server patrol-zone buffers during pursuits/callouts and stops pulled-over cars from parking outside your district.
+[*][b]Conduct Points:[/b] Blocks false CP losses (Fentanyl -10 CP, Heroin+DUI -7 CP, frisked illegal weapons, open warrants, stolen IDs/cars, post-release tows, split-second Taser surrenders). Includes an opt-in [code]NoConductPointLoss = false[/code] sandbox toggle.
+[*][b]Equipment & Precinct:[/b] Fixes trunk tools vanishing to (0) (Evidence Markers, Securing Poles, Cones, Flares, Barriers), makes all precinct holding cells usable instead of half being blocked by ambient NPCs, and keeps wanted/stolen vehicle status intact if a suspect crashes.
+[*][b]Controls & Suspects:[/b] Fixes frozen mouse clicks on foot after greetings, Pause freezes during Quick Repair, stuck vehicle entry, suspects wandering away when the transport van arrives, false "escaped" alerts on cuffed suspects, and duplicate open-warrant personas.
+[/list]
+
+[size=4][b]Quality of Life[/b][/size]
+[list]
+[*][b]One-click full vehicle search:[/b] Search one door or the trunk on a justified vehicle and the rest of the compartments are searched automatically.
+[*][b]Citizen clue notepad:[/b] Shows a clean note on the right of the dialogue wheel with only the clues you already found on that person (zero spoilers).
+[*][b]Cancel actions with Escape:[/b] Press Escape during an ID/papers check, DUI test, search, or interview to cancel it cleanly instead of opening Pause.
+[*][b]Working Skip button:[/b] Actually cuts dialogue voiceovers and speeds up animations when you press Skip.
+[*][b]Sprint while escorting:[/b] Use your normal sprint key while escorting a cuffed suspect (they keep up with you).
+[*][b]Lights & HUD:[/b] Spotlights and Matrix Sign stay on when you exit the patrol car, night flashlight/spotlights are actually usable outside Focus Mode, and the minimap + speedometer stay visible in 1st-person driving (auto-hidden in Focus Mode).
+[*][b]Callout filter:[/b] Turn off callout types you don't want in [code]config.ini[/code] with no CP penalty.
+[/list]
+
+[line]
+
+[size=4][b]Install[/b][/size]
+[list=1]
+[*]Close the game.
+[*]Install [b]RE-UE4SS v4.0.0[/b] into [code]Boston\Binaries\Win64\[/code] using the [b]dwmapi.dll[/b] proxy (leave [code]version.dll[/code] alone if present).
+[*]Extract [code]PatrolFixAndQoL[/code] into [code]Boston\Binaries\Win64\ue4ss\Mods\PatrolFixAndQoL\[/code].
+[*]Add [code]PatrolFixAndQoL : 1[/code] to [code]Boston\Binaries\Win64\ue4ss\Mods\mods.txt[/code].
+[*]Launch the game. You will see [code]PatrolFixAndQoL v0.4.8[/code] on the main menu version text.
+[/list]
+
+[size=4][b]Multiplayer / Coop[/b][/size]
+Works best when both players install it ([code]BothPlayersHaveMod = true[/code] by default). If you join a Host who doesn't have the mod, set [code]BothPlayersHaveMod = false[/code] in [code]config.ini[/code] so only client-safe modules run.
+
+[size=4][b]Configuration & Source[/b][/size]
+Open [code]config.ini[/code] to toggle any feature or adjust multipliers. Open source under the MIT license on GitHub: [b]aznan-triks / police-simulator-mods[/b].

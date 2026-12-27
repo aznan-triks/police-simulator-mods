@@ -1,0 +1,73 @@
+{
+  "name": "PatrolFixAndQoL",
+  "version": "0.4.8",
+  "game": "police-simulator",
+  "game_internal": "Boston",
+  "game_version_verified": "22.3.3-rc1",
+  "engine": "UE4.27",
+  "loader": "UE4SS",
+  "proxy_dll": "dwmapi.dll",
+  "entry": "Scripts/main.lua",
+  "config": "config.ini",
+  "status": "experimental",
+  "multiplayer": {
+    "both_players_have_mod_default": true,
+    "client_safe": [
+      "OnFootInputFix",
+      "Unstuck",
+      "QuickRepairGuard",
+      "LoadingScreenGuard",
+      "DialogueSkipFix",
+      "DrivingHudQoL",
+      "NpcNotebook",
+      "ActionCancel",
+      "StatusIndicator"
+    ],
+    "host_authoritative": [
+      "VehicleSearch",
+      "ShiftResumeFix",
+      "ShiftEndFix",
+      "AccidentFixes",
+      "CalloutFilter",
+      "PatrolZone",
+      "BackupUnstuck",
+      "ConductPointsGuard",
+      "TrunkEquipmentFix"
+    ],
+    "hybrid": [
+      "ShiftQoL",
+      "MovementQoL",
+      "SuspectFix",
+      "PrecinctDoorFix",
+      "CoopSyncFix",
+      "VehicleLightsQoL"
+    ]
+  },
+  "modules": [
+    "OnFootInputFix",
+    "VehicleSearch",
+    "ShiftResumeFix",
+    "ShiftEndFix",
+    "ShiftQoL",
+    "AccidentFixes",
+    "CalloutFilter",
+    "PatrolZone",
+    "Unstuck",
+    "BackupUnstuck",
+    "ConductPointsGuard",
+    "PrecinctDoorFix",
+    "CoopSyncFix",
+    "QuickRepairGuard",
+    "MovementQoL",
+    "SuspectFix",
+    "LoadingScreenGuard",
+    "DialogueSkipFix",
+    "DrivingHudQoL",
+    "NpcNotebook",
+    "ActionCancel",
+    "VehicleLightsQoL",
+    "TrunkEquipmentFix",
+    "StatusIndicator",
+    "LiveProbe"
+  ]
+}
